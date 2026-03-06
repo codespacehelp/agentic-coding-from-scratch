@@ -1,0 +1,3 @@
+import loop
+
+loop.run()
