@@ -4,6 +4,7 @@ from pathlib import Path
 
 def list_files(directory: str = ".") -> str:
     """List the files and directories at a given path."""
+    directory = directory or "."
     try:
         entries = sorted(os.listdir(directory))
         return "\n".join(entries) if entries else "(empty directory)"
@@ -109,7 +110,7 @@ TOOLS = {
                         },
                         "old_str": {
                             "type": "string",
-                            "description": "Text to search for - must match exactly.",
+                            "description": "Text to search for - must match exactly. Can be empty.",
                         },
                         "new_str": {
                             "type": "string",
