@@ -1,7 +1,7 @@
 [project]
 name = "agentic-coding"
 version = "0.1.0"
-description = "Add your description here"
+description = "An interactive coding agent that helps with development tasks using LLMs and file system tools."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

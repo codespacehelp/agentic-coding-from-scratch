@@ -96,7 +96,19 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
             })
 
 
+def run_once(prompt: str):
+    """Run a single prompt non-interactively."""
+    provider = Provider()
+    tools = get_tool_schemas()
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+    agent_turn(provider, messages, tools)
+
+
 def run():
+    """Run the interactive REPL."""
     provider = Provider()
     tools = get_tool_schemas()
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]

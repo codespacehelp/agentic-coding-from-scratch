@@ -1,3 +1,7 @@
+import sys
 import loop
 
-loop.run()
+if len(sys.argv) > 1:
+    loop.run_once(" ".join(sys.argv[1:]))
+else:
+    loop.run()
