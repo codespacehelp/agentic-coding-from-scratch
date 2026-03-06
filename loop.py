@@ -42,7 +42,7 @@ def strip_thinking(text: str) -> str:
 
 def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
     """Run the inner tool-calling loop for a single user turn."""
-    MAX_NUDGES = 3
+    MAX_NUDGES = 5
     nudges_used = 0
     used_tools = False
     while True:

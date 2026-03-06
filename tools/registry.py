@@ -44,7 +44,8 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
         return f"Error: permission denied for '{path}'"
 
     if old_str and old_str not in content:
-        return "Error: old_str not found in file"
+        preview = content[:200] + ("..." if len(content) > 200 else "")
+        return f"Error: old_str not found in file. File content starts with:\n{preview}"
 
     new_content = content.replace(old_str, new_str)
     file_path.write_text(new_content)
