@@ -40,21 +40,26 @@ def strip_thinking(text: str) -> str:
     return THINK_RE.sub("", text).strip()
 
 
-def agent_turn(provider: Provider, messages: list[dict], tools: list[dict], max_nudges: int = 3):
+def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
     """Run the inner tool-calling loop for a single user turn."""
-    nudges = 0
+    MAX_NUDGES = 3
+    nudges_used = 0
+    used_tools = False
     while True:
         response = provider.chat(messages, tools=tools)
 
         if not response.tool_calls:
             text = strip_thinking(response.text or "")
 
-            # Model thought about acting but didn't — nudge it to continue
-            if not text and response.text and nudges < max_nudges:
-                nudges += 1
-                print(f"{DIM}(nudging model to continue...){RESET}")
-                messages.append({"role": "assistant", "content": response.text})
-                messages.append({"role": "user", "content": "Continue — use your tools to do this."})
+            # If the model used tools this turn but stopped without calling more,
+            # nudge it to finish the job with tools instead of just talking.
+            if nudges_used < MAX_NUDGES and used_tools:
+                nudges_used += 1
+                if text:
+                    print(f"\n{DIM}{text}{RESET}")
+                print(f"{DIM}(nudging model to take action...){RESET}")
+                messages.append({"role": "assistant", "content": response.text or text})
+                messages.append({"role": "user", "content": "Don't explain — use your tools now to make the changes."})
                 continue
 
             if text:
@@ -62,6 +67,7 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict], max_
             messages.append({"role": "assistant", "content": text})
             break
 
+        used_tools = True
         assistant_msg = {
             "role": "assistant",
             "tool_calls": [

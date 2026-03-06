@@ -22,7 +22,7 @@ class Provider:
         self.model = model
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None, temperature=0.7) -> Response:
-        kwargs = dict(model=self.model, messages=messages, temperature=temperature)
+        kwargs = dict(model=self.model, messages=messages, temperature=temperature, max_tokens=16384)
         if tools:
             kwargs["tools"] = tools
 
