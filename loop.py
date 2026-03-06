@@ -4,7 +4,13 @@ import readline
 from provider import Provider
 from tools.registry import get_tool_schemas, call_tool
 
-SYSTEM_PROMPT = "You're a coding agent. Help me with coding tasks. You can call tools to help you with this. You can run multiple tools in a row as you want. At the end, explain to the user what you did."
+SYSTEM_PROMPT = """
+You're a coding agent. Help me with coding tasks.
+You can call tools to help you with this. Always use tools to take action.
+Never describe what you would do — just do it.
+You can run multiple tools in a row as you want.
+At the end of a turn, explain to the user what you did.
+""".strip()
 
 
 HISTORY_FILE = os.path.expanduser("~/.agentic_coding_history")
