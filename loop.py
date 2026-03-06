@@ -1,8 +1,11 @@
 import json
 import os
+import re
 import readline
 from provider import Provider
 from tools.registry import get_tool_schemas, call_tool
+
+THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
 
 SYSTEM_PROMPT = """
 You're a coding agent. Help me with coding tasks.
@@ -32,15 +35,31 @@ def truncate(text: str, max_lines: int = MAX_RESULT_LINES) -> str:
     return "\n".join(lines[:max_lines]) + f"\n{DIM}... ({len(lines) - max_lines} more lines){RESET}"
 
 
-def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
+def strip_thinking(text: str) -> str:
+    """Remove <think>...</think> blocks from model output."""
+    return THINK_RE.sub("", text).strip()
+
+
+def agent_turn(provider: Provider, messages: list[dict], tools: list[dict], max_nudges: int = 3):
     """Run the inner tool-calling loop for a single user turn."""
+    nudges = 0
     while True:
         response = provider.chat(messages, tools=tools)
 
         if not response.tool_calls:
-            if response.text:
-                print(f"\n{GREEN}{response.text}{RESET}")
-            messages.append({"role": "assistant", "content": response.text or ""})
+            text = strip_thinking(response.text or "")
+
+            # Model thought about acting but didn't — nudge it to continue
+            if not text and response.text and nudges < max_nudges:
+                nudges += 1
+                print(f"{DIM}(nudging model to continue...){RESET}")
+                messages.append({"role": "assistant", "content": response.text})
+                messages.append({"role": "user", "content": "Continue — use your tools to do this."})
+                continue
+
+            if text:
+                print(f"\n{GREEN}{text}{RESET}")
+            messages.append({"role": "assistant", "content": text})
             break
 
         assistant_msg = {
