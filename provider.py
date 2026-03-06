@@ -14,6 +14,7 @@ class ToolCall:
 class Response:
     text: str | None
     tool_calls: list[ToolCall]
+    truncated: bool
 
 
 class Provider:
@@ -22,12 +23,19 @@ class Provider:
         self.model = model
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None, temperature=0.7) -> Response:
-        kwargs = dict(model=self.model, messages=messages, temperature=temperature, max_tokens=16384)
+        kwargs = dict(
+            model=self.model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=-1,
+            extra_body={"context_length": 32768},
+        )
         if tools:
             kwargs["tools"] = tools
 
         completion = self.client.chat.completions.create(**kwargs)
-        message = completion.choices[0].message
+        choice = completion.choices[0]
+        message = choice.message
 
         parsed_tool_calls = []
         if message.tool_calls:
@@ -35,4 +43,6 @@ class Provider:
                 args = json.loads(tc.function.arguments) if tc.function.arguments else {}
                 parsed_tool_calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
 
-        return Response(text=message.content, tool_calls=parsed_tool_calls)
+        truncated = choice.finish_reason == "length"
+
+        return Response(text=message.content, tool_calls=parsed_tool_calls, truncated=truncated)

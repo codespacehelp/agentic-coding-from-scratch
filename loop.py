@@ -51,6 +51,10 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
         if not response.tool_calls:
             text = strip_thinking(response.text or "")
 
+            if response.truncated:
+                print(f"{DIM}(response truncated, retrying...){RESET}")
+                continue
+
             # If the model used tools this turn but stopped without calling more,
             # nudge it to finish the job with tools instead of just talking.
             if nudges_used < MAX_NUDGES and used_tools:
