@@ -6,14 +6,17 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from tools.sandbox import SandboxViolation, validate_path, execute_cmd as _execute_cmd
+
 load_dotenv()
 
 
 def list_files(directory: str = ".") -> str:
     """List the files and directories at a given path."""
     directory = directory or "."
+    resolved = validate_path(directory)
     try:
-        entries = sorted(os.listdir(directory))
+        entries = sorted(os.listdir(resolved))
         return "\n".join(entries) if entries else "(empty directory)"
     except FileNotFoundError:
         return f"Error: directory '{directory}' not found"
@@ -22,8 +25,9 @@ def list_files(directory: str = ".") -> str:
 
 def read_file(path: str) -> str:
     """Read the contents of a file."""
+    resolved = validate_path(path)
     try:
-        with open(path, "r") as f:
+        with open(resolved, "r") as f:
             return f.read()
     except FileNotFoundError:
         return f"Error: file '{path}' not found"
@@ -36,15 +40,15 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
     if not path or old_str == new_str:
         return "Error: invalid input parameters"
 
-    file_path = Path(path)
+    resolved = validate_path(path)
 
-    if not file_path.exists() and old_str == "":
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_text(new_str)
+    if not resolved.exists() and old_str == "":
+        resolved.parent.mkdir(parents=True, exist_ok=True)
+        resolved.write_text(new_str)
         return f"Successfully created file {path}"
 
     try:
-        content = file_path.read_text()
+        content = resolved.read_text()
     except FileNotFoundError:
         return f"Error: file '{path}' not found"
     except PermissionError:
@@ -55,7 +59,7 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
         return f"Error: old_str not found in file. File content starts with:\n{preview}"
 
     new_content = content.replace(old_str, new_str)
-    file_path.write_text(new_content)
+    resolved.write_text(new_content)
     return "OK"
 
 
@@ -205,17 +209,45 @@ TOOLS = {
         },
         "fn": open_browser,
     },
+    "execute_cmd": {
+        "schema": {
+            "type": "function",
+            "function": {
+                "name": "execute_cmd",
+                "description": "Execute a shell command. The command runs in a sandbox that restricts file access to the current working directory and denies network access.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The shell command to execute.",
+                        },
+                        "timeout": {
+                            "type": "integer",
+                            "description": "Timeout in seconds (default 30).",
+                        },
+                    },
+                    "required": ["command"],
+                },
+            },
+        },
+        "fn": _execute_cmd,
+    },
 }
 
 
 WEB_TOOLS = {"web_search", "open_browser"}
+CMD_TOOLS = {"execute_cmd"}
 
 
 def get_tool_schemas(enable_web: bool = False) -> list[dict]:
     """Return all tool schemas in the format the OpenAI API expects."""
+    skip = set()
+    if not enable_web:
+        skip |= WEB_TOOLS
     return [
         tool["schema"] for name, tool in TOOLS.items()
-        if enable_web or name not in WEB_TOOLS
+        if name not in skip
     ]
 
 
@@ -223,4 +255,7 @@ def call_tool(name: str, arguments: dict) -> str:
     """Look up a tool by name and call it with the given arguments."""
     if name not in TOOLS:
         return f"Error: unknown tool '{name}'"
-    return TOOLS[name]["fn"](**arguments)
+    try:
+        return TOOLS[name]["fn"](**arguments)
+    except SandboxViolation as e:
+        return f"Error: sandbox violation — {e}"
