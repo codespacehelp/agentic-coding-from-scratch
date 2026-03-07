@@ -34,10 +34,17 @@ def build_seatbelt_profile(allowed_dir: str) -> str:
 (allow file-write* (subpath "/private/tmp"))
 (allow file-write* (subpath "/var/folders"))
 (allow file-write* (subpath "/private/var/folders"))
+(allow file-write* (literal "/dev/null"))
 
-; Allow process execution for system binaries
+; Allow process execution for system binaries, Xcode toolchain, cwd, and tmp
 (allow process-exec (subpath "/usr/bin"))
 (allow process-exec (subpath "/bin"))
+(allow process-exec (subpath "/Applications/Xcode.app"))
+(allow process-exec (subpath "/Library/Developer"))
+(allow process-exec (subpath "{allowed_dir}"))
+(allow process-exec (subpath "/private/tmp"))
+(allow process-exec (subpath "/var/folders"))
+(allow process-exec (subpath "/private/var/folders"))
 
 ; Allow forking and sysctl reads (needed for subprocesses)
 (allow process-fork)
@@ -56,17 +63,17 @@ def execute_cmd(command: str, timeout: int = 30) -> str:
         result = subprocess.run(
             ["sandbox-exec", "-p", profile, "bash", "-c", command],
             capture_output=True,
-            text=True,
             timeout=timeout,
             cwd=cwd,
         )
-        output = result.stdout + result.stderr
+        stdout = result.stdout.decode("utf-8", errors="replace")
+        stderr = result.stderr.decode("utf-8", errors="replace")
+        output = stdout + stderr
         if result.returncode != 0:
             return f"[exit code {result.returncode}]\n{output}".strip()
         return output.strip() if output.strip() else "(no output)"
     except subprocess.TimeoutExpired as e:
-        # Kill the process and return timeout error
         if e.stdout or e.stderr:
-            partial = (e.stdout or "") + (e.stderr or "")
+            partial = (e.stdout or b"").decode("utf-8", errors="replace") + (e.stderr or b"").decode("utf-8", errors="replace")
             return f"Error: command timed out after {timeout}s\nPartial output:\n{partial}"
         return f"Error: command timed out after {timeout}s"
