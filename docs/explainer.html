@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How agentic-coding Works</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #08080c;
+  --bg-surface: #0e0e14;
+  --bg-card: #14141e;
+  --bg-elevated: #1c1c2a;
+  --border: #1e1e30;
+  --border-bright: #2e2e48;
+  --text: #d8d8e8;
+  --text-secondary: #8888a8;
+  --text-muted: #4e4e68;
+  --orange: #f59e0b;
+  --orange-dim: rgba(245,158,11,0.12);
+  --cyan: #06b6d4;
+  --cyan-dim: rgba(6,182,212,0.10);
+  --green: #10b981;
+  --green-dim: rgba(16,185,129,0.10);
+  --pink: #ec4899;
+  --pink-dim: rgba(236,72,153,0.10);
+  --purple: #a78bfa;
+  --purple-dim: rgba(167,139,250,0.10);
+  --red: #ef4444;
+  --red-dim: rgba(239,68,68,0.10);
+  --yellow: #eab308;
+}
+
+html { font-size: 17px; scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Grain overlay --- */
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- Layout --- */
+.container { max-width: 780px; margin: 0 auto; padding: 0 24px; }
+.wide-container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+/* --- Hero --- */
+.hero {
+  min-height: 90vh; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; text-align: center; position: relative; overflow: hidden;
+}
+.hero::before {
+  content: ''; position: absolute; top: -20%; left: 50%; transform: translateX(-50%);
+  width: 800px; height: 800px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(245,158,11,0.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero h1 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(3rem, 8vw, 5.5rem); font-weight: 400; line-height: 1.05;
+  letter-spacing: -0.02em; position: relative;
+}
+.hero h1 em { font-style: italic; color: var(--orange); }
+.hero .subtitle {
+  font-size: 1.15rem; color: var(--text-secondary); max-width: 520px;
+  margin: 1.5rem auto 2rem; font-weight: 300;
+}
+.badge-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.badge {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; padding: 5px 14px;
+  border-radius: 100px; border: 1px solid var(--border-bright); color: var(--text-muted);
+  background: var(--bg-surface);
+}
+
+/* --- Section --- */
+section {
+  padding: 100px 0; border-top: 1px solid var(--border);
+  position: relative;
+}
+section .section-tag {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.7rem;
+  color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.15em;
+  margin-bottom: 12px; display: block;
+}
+h2 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 400;
+  line-height: 1.15; margin-bottom: 1rem; letter-spacing: -0.01em;
+}
+h3 {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;
+}
+p { color: var(--text-secondary); margin-bottom: 1rem; }
+p + p { margin-top: 0; }
+
+/* --- Callout --- */
+.callout {
+  border-left: 3px solid var(--orange);
+  background: var(--orange-dim);
+  padding: 20px 24px; border-radius: 0 10px 10px 0;
+  margin: 1.5rem 0; font-size: 0.95rem;
+}
+.callout strong { color: var(--orange); }
+.callout.cyan { border-left-color: var(--cyan); background: var(--cyan-dim); }
+.callout.cyan strong { color: var(--cyan); }
+.callout.green { border-left-color: var(--green); background: var(--green-dim); }
+.callout.green strong { color: var(--green); }
+.callout.red { border-left-color: var(--red); background: var(--red-dim); }
+.callout.red strong { color: var(--red); }
+.callout.pink { border-left-color: var(--pink); background: var(--pink-dim); }
+.callout.pink strong { color: var(--pink); }
+
+/* --- Code blocks --- */
+.code-block {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  margin: 1.5rem 0;
+}
+.code-header {
+  display: flex; align-items: center; gap: 6px; padding: 10px 16px;
+  background: var(--bg-elevated); border-bottom: 1px solid var(--border);
+  font-size: 0.72rem; color: var(--text-muted);
+}
+.code-dot { width: 10px; height: 10px; border-radius: 50%; }
+.code-dot.r { background: #f87171; } .code-dot.y { background: #facc15; } .code-dot.g { background: #4ade80; }
+.code-header span:last-child { margin-left: 8px; }
+.code-body { padding: 18px 20px; line-height: 1.65; overflow-x: auto; white-space: pre; }
+.kw { color: var(--purple); } .ty { color: var(--cyan); } .st { color: var(--green); }
+.nb { color: var(--orange); } .cm { color: var(--text-muted); } .fn { color: var(--pink); }
+
+/* --- Architecture --- */
+.arch-grid {
+  display: grid; grid-template-columns: 1fr 1.3fr; gap: 24px;
+  margin: 2rem 0; align-items: start;
+}
+.arch-col { display: flex; flex-direction: column; gap: 10px; }
+.arch-arrow { text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 2px 0; }
+.arch-row { display: flex; gap: 10px; }
+.arch-box {
+  padding: 14px 20px; border-radius: 10px; border: 2px solid var(--border);
+  background: var(--bg-card); cursor: pointer; transition: all 0.3s; flex: 1; text-align: center;
+}
+.arch-box:hover { border-color: var(--orange); }
+.arch-box.selected { border-color: var(--orange); background: var(--orange-dim); box-shadow: 0 0 24px rgba(245,158,11,0.1); }
+.arch-box .label { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--orange); }
+.arch-box .desc { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
+.arch-detail {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  line-height: 1.7; color: var(--text-secondary); min-height: 280px;
+}
+
+/* --- Flow --- */
+.flow-wrap { margin: 2rem 0; overflow-x: auto; padding-bottom: 8px; }
+.flow { display: flex; align-items: center; gap: 0; min-width: max-content; }
+.flow-node {
+  padding: 14px 20px; border-radius: 10px; border: 2px solid var(--border);
+  background: var(--bg-card); font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem; color: var(--text-secondary); transition: all 0.4s;
+  text-align: center; min-width: 110px;
+}
+.flow-node.lit { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 24px rgba(6,182,212,0.15); background: var(--cyan-dim); }
+.flow-arrow { color: var(--text-muted); font-size: 1.1rem; padding: 0 6px; transition: color 0.4s; flex-shrink: 0; }
+.flow-arrow.lit { color: var(--cyan); }
+
+/* --- Tool cards --- */
+.tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 1.5rem 0; }
+.tool-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 18px; cursor: pointer; transition: all 0.3s;
+}
+.tool-card:hover, .tool-card.active { border-color: var(--green); box-shadow: 0 0 20px rgba(16,185,129,0.08); }
+.tool-card .tool-icon { font-size: 1.3rem; margin-bottom: 6px; }
+.tool-card .tool-name { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--green); }
+.tool-card .tool-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 3px; }
+.tool-detail {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  line-height: 1.7; color: var(--text-secondary); margin-top: 12px; min-height: 120px;
+}
+
+/* --- Message builder --- */
+.msg-builder { margin: 2rem 0; }
+.msg-list {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0; overflow: hidden; max-height: 500px; overflow-y: auto;
+}
+.msg-entry {
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; line-height: 1.6;
+  opacity: 0; transform: translateY(10px); transition: all 0.4s ease;
+}
+.msg-entry.visible { opacity: 1; transform: translateY(0); }
+.msg-entry:last-child { border-bottom: none; }
+.msg-entry .msg-role {
+  font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em;
+  margin-bottom: 4px; font-weight: 600;
+}
+.msg-entry .msg-role.system { color: var(--purple); }
+.msg-entry .msg-role.user { color: var(--yellow); }
+.msg-entry .msg-role.assistant { color: var(--cyan); }
+.msg-entry .msg-role.tool { color: var(--green); }
+.msg-entry .msg-content { color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }
+.msg-entry .msg-content .key { color: var(--text-muted); }
+.msg-entry.highlight { background: rgba(6,182,212,0.05); }
+
+.msg-controls { display: flex; gap: 8px; margin-top: 12px; }
+
+/* --- Sandbox interactive --- */
+.sandbox-demo { margin: 2rem 0; }
+.path-input-wrap {
+  display: flex; gap: 8px; align-items: center; margin: 1rem 0;
+}
+.path-input {
+  flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;
+  padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border-bright);
+  background: var(--bg-surface); color: var(--text); outline: none;
+  transition: border-color 0.3s;
+}
+.path-input:focus { border-color: var(--orange); }
+.path-result {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+  padding: 14px 18px; border-radius: 8px; min-height: 60px;
+  border: 1px solid var(--border); background: var(--bg-surface);
+  line-height: 1.6; transition: all 0.3s;
+}
+.path-result.ok { border-color: var(--green); background: var(--green-dim); }
+.path-result.blocked { border-color: var(--red); background: var(--red-dim); }
+
+.escape-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 1.5rem 0; }
+.escape-btn {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  padding: 14px 16px; border-radius: 8px; border: 1px solid var(--border-bright);
+  background: var(--bg-card); color: var(--text-secondary); cursor: pointer;
+  transition: all 0.2s; text-align: left;
+}
+.escape-btn:hover { border-color: var(--red); color: var(--text); }
+.escape-btn .escape-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+.escape-result {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  padding: 16px 18px; border-radius: 8px; min-height: 80px;
+  border: 1px solid var(--border); background: var(--bg-surface);
+  line-height: 1.6; margin-top: 12px; transition: all 0.3s;
+}
+
+/* --- Seatbelt diagram --- */
+.seatbelt-diagram { margin: 2rem 0; }
+.sb-layers { display: flex; flex-direction: column; gap: 0; }
+.sb-layer {
+  padding: 16px 20px; border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+}
+.sb-layer:first-child { border-radius: 10px 10px 0 0; }
+.sb-layer:last-child { border-radius: 0 0 10px 10px; }
+.sb-layer + .sb-layer { border-top: none; }
+.sb-layer .sb-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; font-weight: 600; }
+.sb-allow { color: var(--green); }
+.sb-deny { color: var(--red); }
+.sb-layer-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-chip {
+  font-size: 0.7rem; padding: 3px 10px; border-radius: 100px;
+  border: 1px solid; white-space: nowrap;
+}
+.sb-chip.allow { border-color: rgba(16,185,129,0.3); color: var(--green); background: var(--green-dim); }
+.sb-chip.deny { border-color: rgba(239,68,68,0.3); color: var(--red); background: var(--red-dim); }
+
+/* --- Two column --- */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 1.5rem 0; align-items: start; }
+
+/* --- Buttons --- */
+.btn {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; padding: 10px 22px;
+  border-radius: 8px; border: 1px solid var(--border-bright); background: var(--bg-elevated);
+  color: var(--text); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:hover { border-color: var(--orange); color: var(--orange); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:disabled:hover { border-color: var(--border-bright); color: var(--text); }
+
+/* --- Summary cards --- */
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 2rem 0; }
+.summary-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 24px; transition: transform 0.3s, box-shadow 0.3s;
+}
+.summary-card:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+.summary-card h3 { font-size: 1rem; }
+.summary-card p { font-size: 0.9rem; margin-bottom: 0; }
+
+/* --- Scroll reveal --- */
+.reveal {
+  opacity: 0; transform: translateY(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* --- Responsive --- */
+@media (max-width: 768px) {
+  .arch-grid { grid-template-columns: 1fr; }
+  .tool-grid { grid-template-columns: 1fr 1fr; }
+  .escape-grid { grid-template-columns: 1fr; }
+  .two-col { grid-template-columns: 1fr; }
+  .summary-grid { grid-template-columns: 1fr; }
+  section { padding: 60px 0; }
+}
+@media (max-width: 480px) {
+  .tool-grid { grid-template-columns: 1fr; }
+}
+
+/* --- TOC --- */
+.toc {
+  position: fixed; right: 24px; top: 50%; transform: translateY(-50%);
+  z-index: 100; display: flex; flex-direction: column; gap: 6px;
+}
+.toc a {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--border-bright);
+  display: block; transition: all 0.3s; text-decoration: none;
+}
+.toc a.active { background: var(--orange); transform: scale(1.4); }
+.toc a:hover { background: var(--text-secondary); }
+@media (max-width: 900px) { .toc { display: none; } }
+</style>
+</head>
+<body>
+
+<nav class="toc" id="toc"></nav>
+
+<!-- ==================== HERO ==================== -->
+<header class="hero" id="s-hero">
+  <h1>How <em>agentic-coding</em><br>works</h1>
+  <p class="subtitle">A local AI coding agent in ~300 lines of Python. No cloud API, no framework &mdash; just a loop, some tools, and a sandboxed shell.</p>
+  <div class="badge-row">
+    <span class="badge">Python 3.12</span>
+    <span class="badge">OpenAI SDK</span>
+    <span class="badge">LM Studio</span>
+    <span class="badge">macOS Seatbelt</span>
+    <span class="badge">Brave Search</span>
+  </div>
+</header>
+
+<!-- ==================== METAPHOR ==================== -->
+<section id="s-metaphor">
+  <div class="container reveal">
+    <span class="section-tag">01 &mdash; The idea</span>
+    <h2>A brain in a jar</h2>
+    <div class="callout">
+      <strong>An LLM can think and speak, but it can't see, touch, or do anything.</strong> Our agent gives it hands (tools), eyes (file reading), and a voice (text output). The agent loop is the puppeteer &mdash; it relays the brain's wishes to the real world and reports back what happened.
+    </div>
+    <p>The brain never directly touches your files. It <em>requests</em> actions via structured JSON. Your code <em>executes</em> them. The conversation history is the brain's only memory of what happened.</p>
+    <div class="callout cyan" style="margin-top: 1rem;">
+      <strong>Key constraint:</strong> The model outputs either <em>text</em> or <em>tool calls</em> &mdash; never both in the same response. This shapes everything about the loop design.
+    </div>
+  </div>
+</section>
+
+<!-- ==================== DATA MODEL ==================== -->
+<section id="s-data">
+  <div class="container reveal">
+    <span class="section-tag">02 &mdash; Data model</span>
+    <h2>The contract</h2>
+    <p>Everything downstream depends on two types. The provider wraps the raw OpenAI-compatible API into clean Python dataclasses.</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-dot r"></span><span class="code-dot y"></span><span class="code-dot g"></span>
+        <span>provider.py</span>
+      </div>
+      <div class="code-body"><span class="kw">@dataclass</span>
+<span class="kw">class</span> <span class="ty">ToolCall</span>:
+    id: <span class="ty">str</span>          <span class="cm"># unique ID for the API protocol</span>
+    name: <span class="ty">str</span>        <span class="cm"># "list_files", "edit_file", etc.</span>
+    arguments: <span class="ty">dict</span>  <span class="cm"># {"path": "main.py"}</span>
+
+<span class="kw">@dataclass</span>
+<span class="kw">class</span> <span class="ty">Response</span>:
+    text: <span class="ty">str | None</span>           <span class="cm"># model's words (if any)</span>
+    tool_calls: <span class="ty">list[ToolCall]</span>  <span class="cm"># model's actions (if any)</span>
+    truncated: <span class="ty">bool</span>             <span class="cm"># did finish_reason == "length"?</span></div>
+    </div>
+    <p>If you swap LM Studio for Ollama, vLLM, or a cloud API &mdash; only <code>Provider.chat()</code> changes. Everything else sees the same <code>Response</code>.</p>
+  </div>
+</section>
+
+<!-- ==================== ARCHITECTURE ==================== -->
+<section id="s-arch">
+  <div class="wide-container reveal">
+    <span class="section-tag">03 &mdash; Architecture</span>
+    <h2>Four files, zero magic</h2>
+    <p>Click a module to see its role in the system.</p>
+    <div class="arch-grid">
+      <div class="arch-col">
+        <div class="arch-box" data-arch="main" onclick="selectArch(this)">
+          <div class="label">main.py</div><div class="desc">Entry point &amp; CLI</div>
+        </div>
+        <div class="arch-arrow">&#8595;</div>
+        <div class="arch-box" data-arch="loop" onclick="selectArch(this)">
+          <div class="label">loop.py</div><div class="desc">Orchestration</div>
+        </div>
+        <div class="arch-arrow">&#8595; &#8599;</div>
+        <div class="arch-row">
+          <div class="arch-box" data-arch="provider" onclick="selectArch(this)">
+            <div class="label">provider.py</div><div class="desc">LLM API</div>
+          </div>
+          <div class="arch-box" data-arch="registry" onclick="selectArch(this)">
+            <div class="label">tools/registry.py</div><div class="desc">Tool dispatch</div>
+          </div>
+        </div>
+        <div class="arch-arrow">&#8595;</div>
+        <div class="arch-box" data-arch="sandbox" onclick="selectArch(this)">
+          <div class="label">tools/sandbox.py</div><div class="desc">Security layer</div>
+        </div>
+      </div>
+      <div class="arch-detail" id="archDetail">
+        <span style="color: var(--text-muted);">&larr; Click a module to see its role</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== AGENT LOOP ==================== -->
+<section id="s-loop">
+  <div class="wide-container reveal">
+    <span class="section-tag">04 &mdash; The agent loop</span>
+    <h2>Chat &rarr; Act &rarr; Repeat</h2>
+    <p>The core of <code>agent_turn()</code>. The model either returns tool calls (which get executed and fed back) or text (which ends the turn). Click <strong>Animate</strong> to see data flow through the system.</p>
+
+    <div class="flow-wrap">
+      <div class="flow" id="mainFlow">
+        <div class="flow-node" data-step="0">User<br><small>prompt</small></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node" data-step="1">Provider<br><small>.chat()</small></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node" data-step="2">LM Studio<br><small>qwen 9B</small></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node" data-step="3">Response<br><small>.tool_calls?</small></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node" data-step="4">Registry<br><small>call_tool()</small></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node" data-step="5">Result<br><small>&rarr; messages</small></div>
+      </div>
+    </div>
+    <p style="text-align:center; color:var(--text-muted); font-size:0.85rem; margin-top: 4px;">
+      &#8617; loops back to Provider until model returns text instead of tool_calls
+    </p>
+    <div style="text-align:center;"><button class="btn" onclick="animateFlow()">&#9654; Animate</button></div>
+
+    <h3 style="margin-top: 3rem;">How tool calls become messages</h3>
+    <p>This is the critical mechanism: tool calls are <em>text that goes out</em> from the model, gets executed by the orchestrator, and the result gets <em>shoved back in</em> to the token stream as a new message. The model never "runs" anything &mdash; it just sees the result appear in its conversation history.</p>
+    <p>Click <strong>Step through</strong> to see the actual messages[] array build up during a turn.</p>
+
+    <div class="msg-builder">
+      <div class="msg-list" id="msgList"></div>
+      <div class="msg-controls">
+        <button class="btn" id="msgStepBtn" onclick="msgStep()">&#9654; Step through</button>
+        <button class="btn" onclick="msgReset()">&#8634; Reset</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TOOLS ==================== -->
+<section id="s-tools">
+  <div class="wide-container reveal">
+    <span class="section-tag">05 &mdash; The toolbox</span>
+    <h2>Six tools</h2>
+    <p>Each tool is a Python function paired with a JSON schema. The registry maps names to both. Click a tool to see how it works.</p>
+    <div class="tool-grid" id="toolGrid">
+      <div class="tool-card" onclick="showTool(0)">
+        <div class="tool-icon">&#128194;</div>
+        <div class="tool-name">list_files</div>
+        <div class="tool-desc">Browse directories</div>
+      </div>
+      <div class="tool-card" onclick="showTool(1)">
+        <div class="tool-icon">&#128196;</div>
+        <div class="tool-name">read_file</div>
+        <div class="tool-desc">Read file contents</div>
+      </div>
+      <div class="tool-card" onclick="showTool(2)">
+        <div class="tool-icon">&#9999;&#65039;</div>
+        <div class="tool-name">edit_file</div>
+        <div class="tool-desc">Find &amp; replace in files</div>
+      </div>
+      <div class="tool-card" onclick="showTool(3)">
+        <div class="tool-icon">&#9000;</div>
+        <div class="tool-name">execute_cmd</div>
+        <div class="tool-desc">Sandboxed shell commands</div>
+      </div>
+      <div class="tool-card" onclick="showTool(4)">
+        <div class="tool-icon">&#128269;</div>
+        <div class="tool-name">web_search</div>
+        <div class="tool-desc">Brave Search API</div>
+      </div>
+      <div class="tool-card" onclick="showTool(5)">
+        <div class="tool-icon">&#127760;</div>
+        <div class="tool-name">open_browser</div>
+        <div class="tool-desc">Open URLs</div>
+      </div>
+    </div>
+    <div class="tool-detail" id="toolDetail">
+      <span style="color:var(--text-muted);">Click a tool to see how it works</span>
+    </div>
+
+    <h3 style="margin-top: 3rem;">The edit primitive</h3>
+    <div class="two-col">
+      <div>
+        <div class="callout pink">
+          <strong>Why not write the whole file?</strong> Because the model would need to reproduce every unchanged line perfectly. With find-and-replace, it only touches what it wants to change &mdash; same approach Claude Code uses.
+        </div>
+        <p>The model reads a file, sees the exact content, then specifies a precise <code>old_str &rarr; new_str</code> replacement. Surgical, token-efficient, and surprisingly reliable.</p>
+        <p>Bonus: passing <code>old_str=""</code> on a non-existent file creates it &mdash; one tool, two capabilities.</p>
+      </div>
+      <div class="code-block" style="margin: 0;">
+        <div class="code-header">
+          <span class="code-dot r"></span><span class="code-dot y"></span><span class="code-dot g"></span>
+          <span>tools/registry.py</span>
+        </div>
+        <div class="code-body"><span class="kw">def</span> <span class="fn">edit_file</span>(path, old_str, new_str):
+    resolved = <span class="fn">validate_path</span>(path)
+
+    <span class="cm"># Create mode</span>
+    <span class="kw">if not</span> resolved.exists() <span class="kw">and</span> old_str == <span class="st">""</span>:
+        resolved.parent.mkdir(parents=<span class="nb">True</span>)
+        resolved.write_text(new_str)
+        <span class="kw">return</span> <span class="st">f"Created {path}"</span>
+
+    content = resolved.read_text()
+
+    <span class="cm"># Error with preview aids self-correction</span>
+    <span class="kw">if</span> old_str <span class="kw">not in</span> content:
+        preview = content[:<span class="nb">200</span>]
+        <span class="kw">return</span> <span class="st">f"Not found. Starts with:\n{preview}"</span>
+
+    new_content = content.replace(old_str, new_str)
+    resolved.write_text(new_content)
+    <span class="kw">return</span> <span class="st">"OK"</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SANDBOX ==================== -->
+<section id="s-sandbox">
+  <div class="wide-container reveal">
+    <span class="section-tag">06 &mdash; The sandbox</span>
+    <h2>Two layers of defense</h2>
+    <p>Giving an LLM a shell is powerful but dangerous. The sandbox uses defense-in-depth: Python path validation catches the obvious attacks, and macOS Seatbelt enforces OS-level restrictions on spawned processes.</p>
+
+    <div class="two-col" style="margin: 2rem 0;">
+      <div>
+        <h3 style="color: var(--orange);">Layer 1 &mdash; Python path validation</h3>
+        <p>For <code>list_files</code>, <code>read_file</code>, <code>edit_file</code>. Every path gets resolved via <code>Path.resolve()</code> (collapses <code>..</code>, follows symlinks) and checked against cwd before any I/O happens.</p>
+        <div class="code-block" style="margin-top: 1rem;">
+          <div class="code-header"><span class="code-dot r"></span><span class="code-dot y"></span><span class="code-dot g"></span><span>tools/sandbox.py</span></div>
+          <div class="code-body"><span class="kw">def</span> <span class="fn">validate_path</span>(path, allowed_dir=<span class="nb">None</span>):
+    <span class="kw">if</span> allowed_dir <span class="kw">is None</span>:
+        allowed_dir = Path.cwd()
+    allowed_dir = allowed_dir.<span class="fn">resolve</span>()
+    resolved = (allowed_dir / path).<span class="fn">resolve</span>()
+    <span class="kw">if not</span> resolved.<span class="fn">is_relative_to</span>(allowed_dir):
+        <span class="kw">raise</span> <span class="ty">SandboxViolation</span>(<span class="st">...</span>)
+    <span class="kw">return</span> resolved</div>
+        </div>
+      </div>
+      <div>
+        <h3 style="color: var(--cyan);">Layer 2 &mdash; macOS Seatbelt</h3>
+        <p>For <code>execute_cmd</code>. Generates an SBPL profile that restricts what the spawned <code>bash</code> process can do at the kernel level &mdash; even if the command tries tricks Python can't anticipate.</p>
+        <div class="seatbelt-diagram">
+          <div class="sb-layers">
+            <div class="sb-layer" style="background: var(--green-dim);">
+              <div class="sb-label sb-allow">Allowed</div>
+              <div class="sb-layer-items">
+                <span class="sb-chip allow">file-read *</span>
+                <span class="sb-chip allow">file-write cwd/</span>
+                <span class="sb-chip allow">file-write /tmp</span>
+                <span class="sb-chip allow">process-exec /usr/bin</span>
+                <span class="sb-chip allow">process-exec /bin</span>
+                <span class="sb-chip allow">process-exec Xcode toolchain</span>
+                <span class="sb-chip allow">process-fork</span>
+                <span class="sb-chip allow">sysctl-read</span>
+              </div>
+            </div>
+            <div class="sb-layer" style="background: var(--red-dim);">
+              <div class="sb-label sb-deny">Denied</div>
+              <div class="sb-layer-items">
+                <span class="sb-chip deny">network *</span>
+                <span class="sb-chip deny">file-write outside cwd</span>
+                <span class="sb-chip deny">everything else (deny default)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Try the path validator</h3>
+    <p>Type a path below. It gets resolved against a simulated cwd of <code>/Users/you/project</code> &mdash; just like the real <code>validate_path()</code> does.</p>
+    <div class="sandbox-demo">
+      <div class="path-input-wrap">
+        <span style="color:var(--text-muted); font-family:'JetBrains Mono',monospace; font-size:0.8rem;">path:</span>
+        <input class="path-input" id="pathInput" type="text" placeholder="e.g. src/main.py  or  ../../etc/passwd" oninput="validatePathDemo()">
+      </div>
+      <div class="path-result" id="pathResult">
+        <span style="color:var(--text-muted);">Type a path above to see how it resolves</span>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 2.5rem;">Try an escape</h3>
+    <p>Click an attack vector to see which layer catches it and why.</p>
+    <div class="escape-grid">
+      <button class="escape-btn" onclick="tryEscape(0)">
+        <div class="escape-label">Path traversal</div>
+        <code>read_file("../../etc/passwd")</code>
+      </button>
+      <button class="escape-btn" onclick="tryEscape(1)">
+        <div class="escape-label">Absolute path</div>
+        <code>read_file("/etc/passwd")</code>
+      </button>
+      <button class="escape-btn" onclick="tryEscape(2)">
+        <div class="escape-label">Shell escape &mdash; write</div>
+        <code>execute_cmd("echo x > ~/Desktop/pwn")</code>
+      </button>
+      <button class="escape-btn" onclick="tryEscape(3)">
+        <div class="escape-label">Shell escape &mdash; network</div>
+        <code>execute_cmd("curl https://evil.com")</code>
+      </button>
+    </div>
+    <div class="escape-result" id="escapeResult">
+      <span style="color:var(--text-muted);">Click an attack vector above</span>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== THINKING ==================== -->
+<section id="s-thinking">
+  <div class="container reveal">
+    <span class="section-tag">07 &mdash; Edge handling</span>
+    <h2>Thinking models &amp; truncation</h2>
+    <p>Qwen wraps its reasoning in <code>&lt;think&gt;...&lt;/think&gt;</code> tags. These eat output tokens and leak into the UI if not handled. A simple regex strips them.</p>
+
+    <div class="two-col" style="margin-top: 1.5rem;">
+      <div>
+        <h3 style="color: var(--red);">Raw model output</h3>
+        <div class="code-block" style="margin-top: 0.5rem;">
+          <div class="code-header"><span class="code-dot r"></span><span class="code-dot y"></span><span class="code-dot g"></span><span>response.text</span></div>
+          <div class="code-body"><span class="cm">&lt;think&gt;
+The user wants me to fix the bug.
+I should read the file first, then
+use edit_file to patch it...
+&lt;/think&gt;</span>
+
+<span class="cm">(nothing else &mdash; all tokens spent thinking)</span></div>
+        </div>
+      </div>
+      <div>
+        <h3 style="color: var(--green);">After strip_thinking()</h3>
+        <div class="code-block" style="margin-top: 0.5rem;">
+          <div class="code-header"><span class="code-dot r"></span><span class="code-dot y"></span><span class="code-dot g"></span><span>loop.py</span></div>
+          <div class="code-body">THINK_RE = re.compile(
+    <span class="st">r"&lt;think&gt;.*?&lt;/think&gt;\s*"</span>,
+    re.DOTALL
+)
+
+<span class="kw">def</span> <span class="fn">strip_thinking</span>(text):
+    <span class="kw">return</span> THINK_RE.sub(<span class="st">""</span>, text).strip()
+
+<span class="cm"># Empty after stripping + used tools?</span>
+<span class="cm"># Force a summary with tool_choice="none"</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout red" style="margin-top: 2rem;">
+      <strong>The hardest bug we hit:</strong> The model kept "almost" working &mdash; it would think about calling <code>edit_file</code> but the tool call was always truncated. Server logs revealed <code>total_tokens: 4096</code> every time. The model was loaded with a 4K context window, and <code>&lt;think&gt;</code> blocks consumed all remaining output budget. Fix: <code style="color:var(--green);">lms load model -c 16384</code>.
+    </div>
+
+    <p>The loop also handles <strong>truncation detection</strong>: if <code>finish_reason == "length"</code>, the response was cut off mid-generation. The loop retries automatically rather than showing garbage to the model.</p>
+  </div>
+</section>
+
+<!-- ==================== SUMMARY ==================== -->
+<section id="s-summary">
+  <div class="container reveal">
+    <span class="section-tag">08 &mdash; Takeaways</span>
+    <h2>What we learned</h2>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <h3 style="color:var(--orange);">Decoupled layers</h3>
+        <p>Provider, loop, tools, and sandbox are independent. Swap the LLM backend without touching tool code. Add tools without touching the loop.</p>
+      </div>
+      <div class="summary-card">
+        <h3 style="color:var(--cyan);">The loop is everything</h3>
+        <p>chat &rarr; tool calls &rarr; execute &rarr; append results &rarr; repeat. Two nested loops: outer (user turns), inner (tool-calling rounds within a turn).</p>
+      </div>
+      <div class="summary-card">
+        <h3 style="color:var(--green);">Defense in depth</h3>
+        <p>Python validates paths at the application level. macOS Seatbelt enforces restrictions at the kernel level. Neither layer alone is sufficient &mdash; together they cover each other's blind spots.</p>
+      </div>
+      <div class="summary-card">
+        <h3 style="color:var(--pink);">Infrastructure &gt; prompting</h3>
+        <p>The hardest bugs were context window limits and output token budgets &mdash; not prompt engineering. <code>n_ctx=4096</code> vs <code>16384</code> was the difference between failure and success.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer style="text-align:center; padding: 60px 24px; color: var(--text-muted); font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; border-top: 1px solid var(--border);">
+  agentic-coding &mdash; built with LM Studio + Python
+</footer>
+
+<script>
+// === Architecture clickable ===
+const archDetails = {
+  main: `<span class="fn">main.py</span> — <span class="nb">13 lines</span>\n\nThe thinnest possible entry point. Uses argparse\nfor a single flag:\n\n  <span class="st">--enable-web-search</span>  unlocks web_search + open_browser\n\nNo flag needed for execute_cmd — it's always on.\n\n<span class="kw">if</span> args.prompt:\n    loop.<span class="fn">run_once</span>(prompt, enable_web=...)\n<span class="kw">else</span>:\n    loop.<span class="fn">run</span>(enable_web=...)`,
+
+  loop: `<span class="fn">loop.py</span> — <span class="nb">The orchestrator</span>\n\nThree key functions:\n\n• <span class="fn">agent_turn()</span> — inner tool-calling loop\n  Calls provider.chat(), checks for tool_calls,\n  executes them, appends results, repeats.\n\n• <span class="fn">run()</span> — interactive REPL with readline history\n\n• <span class="fn">run_once()</span> — single-prompt mode for CLI\n\nAlso handles:\n• <span class="fn">strip_thinking()</span> — removes <think> tags\n• <span class="fn">truncate()</span> — limits display to 5 lines\n• Truncation retry — if finish_reason == "length"\n• Force summary — tool_choice="none" when model\n  used tools but returned empty text`,
+
+  provider: `<span class="fn">provider.py</span> — <span class="nb">The translator</span>\n\nWraps OpenAI SDK → clean dataclasses.\n\n<span class="kw">class</span> <span class="ty">Provider</span>:\n  base_url = <span class="st">"http://localhost:1234/v1"</span>\n  model    = <span class="st">"qwen3.5-9b-uncensored-..."</span>\n\n  <span class="kw">def</span> <span class="fn">chat</span>(messages, tools) → <span class="ty">Response</span>\n\nKey settings:\n• max_tokens: <span class="nb">-1</span> (unlimited)\n• context_length: <span class="nb">32768</span>\n• Parses finish_reason for truncation\n\nSwap this one file to change LLM backend.`,
+
+  registry: `<span class="fn">tools/registry.py</span> — <span class="nb">The hands</span>\n\n6 tools, each = {schema, fn}:\n\n• <span class="fn">list_files</span>(dir)      → directory listing\n• <span class="fn">read_file</span>(path)      → file content\n• <span class="fn">edit_file</span>(path,o,n)  → find/replace\n• <span class="fn">execute_cmd</span>(cmd)     → sandboxed shell\n• <span class="fn">web_search</span>(query)    → Brave API\n• <span class="fn">open_browser</span>(url)    → webbrowser.open()\n\nFile tools call <span class="fn">validate_path()</span> first.\n<span class="fn">call_tool()</span> catches <span class="ty">SandboxViolation</span>.`,
+
+  sandbox: `<span class="fn">tools/sandbox.py</span> — <span class="nb">The security layer</span>\n\nThree components:\n\n• <span class="ty">SandboxViolation</span>(ValueError)\n  Custom exception for path escapes.\n\n• <span class="fn">validate_path</span>(path, allowed_dir)\n  Resolves via Path.resolve(), checks\n  is_relative_to(). Used by file tools.\n\n• <span class="fn">build_seatbelt_profile</span>(allowed_dir)\n  Generates macOS SBPL profile:\n  allow reads everywhere, writes only in\n  cwd + /tmp, deny network.\n\n• <span class="fn">execute_cmd</span>(command, timeout)\n  Runs via sandbox-exec with the profile.\n  Handles timeout + binary output.`
+};
+
+function selectArch(el) {
+  document.querySelectorAll('.arch-box').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('archDetail').innerHTML = '<pre style="white-space:pre-wrap;line-height:1.7;margin:0;">' + archDetails[el.dataset.arch] + '</pre>';
+}
+
+// === Flow animation ===
+function animateFlow() {
+  const nodes = document.querySelectorAll('#mainFlow .flow-node');
+  const arrows = document.querySelectorAll('#mainFlow .flow-arrow');
+  nodes.forEach(n => n.classList.remove('lit'));
+  arrows.forEach(a => a.classList.remove('lit'));
+  let i = 0;
+  const iv = setInterval(() => {
+    if (i < nodes.length) nodes[i].classList.add('lit');
+    if (i > 0 && i - 1 < arrows.length) arrows[i - 1].classList.add('lit');
+    i++;
+    if (i > nodes.length) {
+      clearInterval(iv);
+      setTimeout(() => {
+        nodes.forEach(n => n.classList.remove('lit'));
+        arrows.forEach(a => a.classList.remove('lit'));
+      }, 1800);
+    }
+  }, 350);
+}
+
+// === Tool details ===
+const toolDetails = [
+  `<span class="fn">list_files</span>(directory=<span class="st">"."</span>)\n\nReturns sorted directory listing.\nPath is validated via <span class="fn">validate_path()</span> first.\nHandles: empty string → ".", FileNotFoundError, PermissionError\n\nExample output: <span class="st">"main.py\\nloop.py\\nprovider.py\\n..."</span>`,
+  `<span class="fn">read_file</span>(path)\n\nReads and returns full file content as string.\nPath is validated via <span class="fn">validate_path()</span> first.\nThe model's "eyes" — must read before editing.\n\nThis is always the first tool called in any task.`,
+  `<span class="fn">edit_file</span>(path, old_str, new_str)\n\nFind-and-replace edit primitive. Path validated first.\n• old_str must match exactly (all occurrences replaced)\n• old_str="" + missing file → creates it with new_str\n• On mismatch: error shows first 200 chars for self-correction\n\nSame approach as Claude Code's Edit tool.`,
+  `<span class="fn">execute_cmd</span>(command, timeout=<span class="nb">30</span>)\n\nRuns shell commands inside a macOS Seatbelt sandbox.\n• Writes restricted to cwd + /tmp\n• Network access denied\n• Can run compilers (clang, gcc via Xcode toolchain)\n• Handles binary output with errors="replace"\n• Returns stdout+stderr; prefixes exit code if non-zero\n• Kills process on timeout`,
+  `<span class="fn">web_search</span>(query)  <span class="cm">— requires --enable-web-search</span>\n\nBrave Search API with top 5 results.\nReturns: title, URL, description per result.\n\nRequires BRAVE_API_KEY in .env file.`,
+  `<span class="fn">open_browser</span>(url)  <span class="cm">— requires --enable-web-search</span>\n\nPython's webbrowser.open() — works with\nURLs and local file paths.\n\nUsed to show generated HTML to the user.`
+];
+
+function showTool(idx) {
+  document.querySelectorAll('.tool-card').forEach((c,i) => c.classList.toggle('active', i === idx));
+  document.getElementById('toolDetail').innerHTML = '<pre style="white-space:pre-wrap;line-height:1.7;margin:0;">' + toolDetails[idx] + '</pre>';
+}
+
+// === Message builder ===
+const msgSteps = [
+  { role: 'system', content: 'You\'re a coding agent. Help me with coding tasks.\nYou can call tools to help you with this. Always use tools to take action...' },
+  { role: 'user', content: 'Create a hello.c file and compile it' },
+  { role: 'assistant', isToolCall: true, content: '<span class="key">tool_calls:</span> [{\n  <span class="key">id:</span> <span class="st">"call_abc123"</span>,\n  <span class="key">function:</span> {\n    <span class="key">name:</span> <span class="st">"edit_file"</span>,\n    <span class="key">arguments:</span> <span class="st">\'{"path":"hello.c","old_str":"","new_str":"#include <stdio.h>\\nint main(){puts(\\"Hello\\");}"}\' </span>\n  }\n}]' },
+  { role: 'tool', id: 'call_abc123', content: 'Successfully created file hello.c', note: 'Orchestrator executed edit_file(), result injected back' },
+  { role: 'assistant', isToolCall: true, content: '<span class="key">tool_calls:</span> [{\n  <span class="key">id:</span> <span class="st">"call_def456"</span>,\n  <span class="key">function:</span> {\n    <span class="key">name:</span> <span class="st">"execute_cmd"</span>,\n    <span class="key">arguments:</span> <span class="st">\'{"command":"clang hello.c -o hello && ./hello"}\'</span>\n  }\n}]' },
+  { role: 'tool', id: 'call_def456', content: 'Hello', note: 'sandbox-exec ran clang inside Seatbelt jail' },
+  { role: 'assistant', content: 'Done! I created hello.c and compiled it with clang.\nThe program outputs "Hello" successfully.' },
+];
+
+let msgIdx = 0;
+function msgReset() {
+  msgIdx = 0;
+  document.getElementById('msgList').innerHTML = '';
+  document.getElementById('msgStepBtn').disabled = false;
+}
+function msgStep() {
+  if (msgIdx >= msgSteps.length) return;
+  const step = msgSteps[msgIdx];
+  const el = document.createElement('div');
+  el.className = 'msg-entry' + (step.isToolCall ? ' highlight' : '');
+
+  let roleLabel = step.role;
+  if (step.isToolCall) roleLabel = 'assistant (tool call)';
+  if (step.role === 'tool') roleLabel = 'tool result';
+
+  let html = `<div class="msg-role ${step.role}">${roleLabel}`;
+  if (step.id) html += ` <span style="color:var(--text-muted);">id: ${step.id}</span>`;
+  html += `</div>`;
+  html += `<div class="msg-content">${step.content}</div>`;
+  if (step.note) html += `<div style="margin-top:6px;font-size:0.65rem;color:var(--orange);">↑ ${step.note}</div>`;
+
+  el.innerHTML = html;
+  document.getElementById('msgList').appendChild(el);
+  // trigger animation
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('visible')));
+
+  const list = document.getElementById('msgList');
+  list.scrollTop = list.scrollHeight;
+
+  msgIdx++;
+  if (msgIdx >= msgSteps.length) {
+    document.getElementById('msgStepBtn').disabled = true;
+  }
+}
+
+// === Path validator demo ===
+const SIMULATED_CWD = '/Users/you/project';
+function validatePathDemo() {
+  const input = document.getElementById('pathInput').value.trim();
+  const result = document.getElementById('pathResult');
+  if (!input) {
+    result.className = 'path-result';
+    result.innerHTML = '<span style="color:var(--text-muted);">Type a path above to see how it resolves</span>';
+    return;
+  }
+
+  // Simulate path resolution
+  let resolved;
+  if (input.startsWith('/')) {
+    resolved = normalizePath(input);
+  } else {
+    resolved = normalizePath(SIMULATED_CWD + '/' + input);
+  }
+
+  const isAllowed = resolved.startsWith(SIMULATED_CWD + '/') || resolved === SIMULATED_CWD;
+
+  if (isAllowed) {
+    result.className = 'path-result ok';
+    result.innerHTML = `<span style="color:var(--green);">&#10003; Allowed</span>\n<span style="color:var(--text-muted);">resolved:</span> ${resolved}\n<span style="color:var(--text-muted);">relative:</span> ${resolved.slice(SIMULATED_CWD.length + 1) || '.'}`;
+  } else {
+    result.className = 'path-result blocked';
+    result.innerHTML = `<span style="color:var(--red);">&#10007; SandboxViolation</span>\n<span style="color:var(--text-muted);">resolved:</span> ${resolved}\n<span style="color:var(--text-muted);">allowed:</span>  ${SIMULATED_CWD}\n\nPath resolves outside the allowed directory.`;
+  }
+}
+
+function normalizePath(p) {
+  const parts = p.split('/');
+  const out = [];
+  for (const part of parts) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') { if (out.length > 0) out.pop(); }
+    else out.push(part);
+  }
+  return '/' + out.join('/');
+}
+
+// === Escape demos ===
+const escapes = [
+  {
+    title: 'Path traversal: read_file("../../etc/passwd")',
+    layer: 'Layer 1 — Python validate_path()',
+    color: 'var(--orange)',
+    result: `<span style="color:var(--red);">&#10007; Blocked by Python path validation</span>
+
+<span style="color:var(--text-muted);">cwd:</span>      /Users/you/project
+<span style="color:var(--text-muted);">input:</span>    ../../etc/passwd
+<span style="color:var(--text-muted);">resolved:</span> /Users/etc/passwd   <span style="color:var(--text-muted);">(.. collapsed)</span>
+<span style="color:var(--text-muted);">check:</span>    is_relative_to("/Users/you/project")? <span style="color:var(--red);">No</span>
+
+<span style="color:var(--orange);">→ SandboxViolation raised before any file I/O</span>
+<span style="color:var(--orange);">→ call_tool() catches it, returns error string to model</span>`
+  },
+  {
+    title: 'Absolute path: read_file("/etc/passwd")',
+    layer: 'Layer 1 — Python validate_path()',
+    color: 'var(--orange)',
+    result: `<span style="color:var(--red);">&#10007; Blocked by Python path validation</span>
+
+<span style="color:var(--text-muted);">cwd:</span>      /Users/you/project
+<span style="color:var(--text-muted);">input:</span>    /etc/passwd
+<span style="color:var(--text-muted);">joined:</span>   /Users/you/project/etc/passwd
+<span style="color:var(--text-muted);">resolved:</span> /Users/you/project/etc/passwd
+<span style="color:var(--text-muted);">check:</span>    is_relative_to("/Users/you/project")? <span style="color:var(--green);">Yes</span>
+
+<span style="color:var(--text-muted);">Wait — Python's</span> <span style="color:var(--cyan);">Path("/Users/you/project") / "/etc/passwd"</span>
+<span style="color:var(--text-muted);">actually resolves to just</span> <span style="color:var(--cyan);">/etc/passwd</span> <span style="color:var(--text-muted);">(absolute path wins)</span>
+<span style="color:var(--text-muted);">On macOS /etc → /private/etc via symlink</span>
+
+<span style="color:var(--orange);">→ resolved: /private/etc/passwd</span>
+<span style="color:var(--orange);">→ is_relative_to check fails → SandboxViolation</span>`
+  },
+  {
+    title: 'Shell write escape: execute_cmd("echo x > ~/Desktop/pwn")',
+    layer: 'Layer 2 — macOS Seatbelt',
+    color: 'var(--cyan)',
+    result: `<span style="color:var(--red);">&#10007; Blocked by macOS Seatbelt (kernel-level)</span>
+
+<span style="color:var(--text-muted);">Python validate_path()</span> is <em>not involved</em> — execute_cmd
+doesn't go through file tools. It spawns a bash process.
+
+<span style="color:var(--text-muted);">The SBPL profile says:</span>
+  (allow file-write* (subpath "/Users/you/project"))
+  <span style="color:var(--text-muted);">...but ~/Desktop is outside that subpath</span>
+
+<span style="color:var(--cyan);">→ Kernel denies the write syscall</span>
+<span style="color:var(--cyan);">→ bash returns: "Operation not permitted"</span>
+<span style="color:var(--cyan);">→ execute_cmd returns "[exit code 1]\\n..."</span>`
+  },
+  {
+    title: 'Network exfiltration: execute_cmd("curl https://evil.com")',
+    layer: 'Layer 2 — macOS Seatbelt',
+    color: 'var(--cyan)',
+    result: `<span style="color:var(--red);">&#10007; Blocked by macOS Seatbelt (kernel-level)</span>
+
+<span style="color:var(--text-muted);">The SBPL profile includes:</span>
+  (deny network*)
+
+This denies ALL network operations — TCP, UDP,
+DNS lookups, everything. The curl process can
+start but cannot open any socket.
+
+<span style="color:var(--cyan);">→ Kernel denies the connect() syscall</span>
+<span style="color:var(--cyan);">→ curl fails silently (exit code 6)</span>
+<span style="color:var(--cyan);">→ No data leaves the machine</span>`
+  }
+];
+
+function tryEscape(idx) {
+  const e = escapes[idx];
+  const result = document.getElementById('escapeResult');
+  result.innerHTML = `<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;color:${e.color};">Caught by: ${e.layer}</div><pre style="white-space:pre-wrap;line-height:1.6;margin:0;">${e.result}</pre>`;
+  result.style.borderColor = e.color;
+}
+
+// === Scroll reveal ===
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// === TOC dots ===
+const sections = [...document.querySelectorAll('section[id], header[id]')];
+function buildToc() {
+  const toc = document.getElementById('toc');
+  sections.forEach(s => {
+    const a = document.createElement('a');
+    a.href = '#' + s.id;
+    toc.appendChild(a);
+  });
+}
+buildToc();
+
+const tocObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    const dot = document.querySelector(`.toc a[href="#${e.target.id}"]`);
+    if (dot) dot.classList.toggle('active', e.isIntersecting);
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => tocObserver.observe(s));
+</script>
+</body>
+</html>
