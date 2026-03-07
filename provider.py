@@ -22,7 +22,7 @@ class Provider:
         self.client = OpenAI(base_url=base_url, api_key="lm-studio")
         self.model = model
 
-    def chat(self, messages: list[dict], tools: list[dict] | None = None, temperature=0.7) -> Response:
+    def chat(self, messages: list[dict], tools: list[dict] | None = None, tool_choice="auto", temperature=0.7) -> Response:
         kwargs = dict(
             model=self.model,
             messages=messages,
@@ -32,6 +32,7 @@ class Provider:
         )
         if tools:
             kwargs["tools"] = tools
+            kwargs["tool_choice"] = tool_choice
 
         completion = self.client.chat.completions.create(**kwargs)
         choice = completion.choices[0]

@@ -1,7 +1,12 @@
-import sys
+import argparse
 import loop
 
-if len(sys.argv) > 1:
-    loop.run_once(" ".join(sys.argv[1:]))
+parser = argparse.ArgumentParser(description="Agentic coding assistant")
+parser.add_argument("prompt", nargs="*", help="Prompt to run non-interactively")
+parser.add_argument("--enable-web-search", action="store_true", help="Enable web search and browser tools")
+args = parser.parse_args()
+
+if args.prompt:
+    loop.run_once(" ".join(args.prompt), enable_web=args.enable_web_search)
 else:
-    loop.run()
+    loop.run(enable_web=args.enable_web_search)

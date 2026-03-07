@@ -41,13 +41,18 @@ def strip_thinking(text: str) -> str:
 
 
 def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
-    """Run the inner tool-calling loop for a single user turn."""
-    MAX_NUDGES = 5
-    nudges_used = 0
+    """Run the inner tool-calling loop for a single user turn.
+
+    Flow:
+    1. Call model with tool_choice="auto" — it picks tools or responds with text
+    2. If it called tools, execute them and loop back to step 1
+    3. If it responded with text/empty, force a final summary with tool_choice="none"
+    """
     used_tools = False
     while True:
         response = provider.chat(messages, tools=tools)
 
+        # Model chose to respond with text — turn is over
         if not response.tool_calls:
             text = strip_thinking(response.text or "")
 
@@ -55,22 +60,17 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
                 print(f"{DIM}(response truncated, retrying...){RESET}")
                 continue
 
-            # If the model used tools this turn but stopped without calling more,
-            # nudge it to finish the job with tools instead of just talking.
-            if nudges_used < MAX_NUDGES and used_tools:
-                nudges_used += 1
-                if text:
-                    print(f"\n{DIM}{text}{RESET}")
-                print(f"{DIM}(nudging model to take action...){RESET}")
-                messages.append({"role": "assistant", "content": response.text or text})
-                messages.append({"role": "user", "content": "Don't explain — use your tools now to make the changes."})
-                continue
+            # If model used tools but returned no visible text, get a summary
+            if used_tools and not text:
+                response = provider.chat(messages, tools=tools, tool_choice="none")
+                text = strip_thinking(response.text or "")
 
             if text:
                 print(f"\n{GREEN}{text}{RESET}")
             messages.append({"role": "assistant", "content": text})
             break
 
+        # Model wants to call tools — execute them
         used_tools = True
         assistant_msg = {
             "role": "assistant",
@@ -96,10 +96,10 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
             })
 
 
-def run_once(prompt: str):
+def run_once(prompt: str, enable_web: bool = False):
     """Run a single prompt non-interactively."""
     provider = Provider()
-    tools = get_tool_schemas()
+    tools = get_tool_schemas(enable_web=enable_web)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
@@ -107,10 +107,10 @@ def run_once(prompt: str):
     agent_turn(provider, messages, tools)
 
 
-def run():
+def run(enable_web: bool = False):
     """Run the interactive REPL."""
     provider = Provider()
-    tools = get_tool_schemas()
+    tools = get_tool_schemas(enable_web=enable_web)
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     try:

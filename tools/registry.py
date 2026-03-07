@@ -208,9 +208,15 @@ TOOLS = {
 }
 
 
-def get_tool_schemas() -> list[dict]:
+WEB_TOOLS = {"web_search", "open_browser"}
+
+
+def get_tool_schemas(enable_web: bool = False) -> list[dict]:
     """Return all tool schemas in the format the OpenAI API expects."""
-    return [tool["schema"] for tool in TOOLS.values()]
+    return [
+        tool["schema"] for name, tool in TOOLS.items()
+        if enable_web or name not in WEB_TOOLS
+    ]
 
 
 def call_tool(name: str, arguments: dict) -> str:
