@@ -1,5 +1,12 @@
+import json
 import os
+import webbrowser
 from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def list_files(directory: str = ".") -> str:
@@ -50,6 +57,40 @@ def edit_file(path: str, old_str: str, new_str: str) -> str:
     new_content = content.replace(old_str, new_str)
     file_path.write_text(new_content)
     return "OK"
+
+
+def web_search(query: str) -> str:
+    """Search the web using Brave Search API."""
+    api_key = os.environ.get("BRAVE_API_KEY")
+    if not api_key:
+        return "Error: BRAVE_API_KEY not set"
+
+    resp = requests.get(
+        "https://api.search.brave.com/res/v1/web/search",
+        headers={"X-Subscription-Token": api_key, "Accept": "application/json"},
+        params={"q": query, "count": 5},
+    )
+    if resp.status_code != 200:
+        return f"Error: search failed ({resp.status_code})"
+
+    results = resp.json().get("web", {}).get("results", [])
+    if not results:
+        return "No results found."
+
+    lines = []
+    for r in results:
+        lines.append(f"**{r['title']}**")
+        lines.append(r.get("url", ""))
+        if r.get("description"):
+            lines.append(r["description"])
+        lines.append("")
+    return "\n".join(lines)
+
+
+def open_browser(url: str) -> str:
+    """Open a URL in the default web browser."""
+    webbrowser.open(url)
+    return f"Opened {url} in browser"
 
 
 # Each tool: (schema for the API, implementation function)
@@ -123,6 +164,46 @@ TOOLS = {
             },
         },
         "fn": edit_file,
+    },
+    "web_search": {
+        "schema": {
+            "type": "function",
+            "function": {
+                "name": "web_search",
+                "description": "Search the web for information. Returns titles, URLs, and descriptions of the top results.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "The search query.",
+                        }
+                    },
+                    "required": ["query"],
+                },
+            },
+        },
+        "fn": web_search,
+    },
+    "open_browser": {
+        "schema": {
+            "type": "function",
+            "function": {
+                "name": "open_browser",
+                "description": "Open a URL or local file path in the default web browser.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "description": "The URL or file path to open.",
+                        }
+                    },
+                    "required": ["url"],
+                },
+            },
+        },
+        "fn": open_browser,
     },
 }
 
