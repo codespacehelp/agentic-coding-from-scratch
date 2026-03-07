@@ -237,17 +237,13 @@ TOOLS = {
 
 
 WEB_TOOLS = {"web_search", "open_browser"}
-CMD_TOOLS = {"execute_cmd"}
 
 
 def get_tool_schemas(enable_web: bool = False) -> list[dict]:
     """Return all tool schemas in the format the OpenAI API expects."""
-    skip = set()
-    if not enable_web:
-        skip |= WEB_TOOLS
     return [
         tool["schema"] for name, tool in TOOLS.items()
-        if name not in skip
+        if enable_web or name not in WEB_TOOLS
     ]
 
 

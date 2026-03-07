@@ -96,7 +96,7 @@ def agent_turn(provider: Provider, messages: list[dict], tools: list[dict]):
             })
 
 
-def run_once(prompt: str, enable_web: bool = False, enable_cmd: bool = False):
+def run_once(prompt: str, enable_web: bool = False):
     """Run a single prompt non-interactively."""
     provider = Provider()
     tools = get_tool_schemas(enable_web=enable_web)
@@ -107,7 +107,7 @@ def run_once(prompt: str, enable_web: bool = False, enable_cmd: bool = False):
     agent_turn(provider, messages, tools)
 
 
-def run(enable_web: bool = False, enable_cmd: bool = False):
+def run(enable_web: bool = False):
     """Run the interactive REPL."""
     provider = Provider()
     tools = get_tool_schemas(enable_web=enable_web)
